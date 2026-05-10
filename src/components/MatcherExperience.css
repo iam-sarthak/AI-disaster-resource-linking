@@ -76,6 +76,33 @@ textarea.field-input {
   background: rgba(61, 156, 240, 0.12);
 }
 
+.provider-toggle {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.provider-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+  font-size: 0.875rem;
+  user-select: none;
+}
+
+.provider-chip input {
+  accent-color: var(--accent);
+}
+
+.provider-chip.selected {
+  border-color: rgba(61, 156, 240, 0.45);
+  background: rgba(61, 156, 240, 0.12);
+}
+
 .matcher-card .btn-primary {
   margin-top: 1rem;
 }
@@ -152,6 +179,12 @@ textarea.field-input {
   border-radius: 6px;
   background: rgba(94, 234, 212, 0.12);
   border: 1px solid rgba(94, 234, 212, 0.28);
+}
+
+.ai-badge.ollama {
+  color: var(--warm);
+  background: rgba(251, 191, 36, 0.12);
+  border-color: rgba(251, 191, 36, 0.3);
 }
 
 .ai-summary p {
