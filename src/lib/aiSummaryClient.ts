@@ -1,11 +1,14 @@
 import type { MessageExtras, Need, Scenario, ScoredResource } from '../types'
 
+export type AiProvider = 'gemini' | 'ollama'
+
 export type AiSummaryPayload = {
   areaLabel: string
   scenario: Scenario
   needs: Need[]
   userMessage: string
   extras: MessageExtras
+  provider?: AiProvider
   matches: Array<{
     kind: string
     name: string
@@ -17,13 +20,16 @@ export type AiSummaryPayload = {
   }>
 }
 
-export type GeminiOkResponse = {
+export type AiOkResponse = {
   summary: string
-  source: 'gemini'
+  source: 'gemini' | 'ollama'
   model?: string
 }
 
-export async function requestGeminiSummary(payload: AiSummaryPayload): Promise<GeminiOkResponse | null> {
+/** @deprecated use AiOkResponse */
+export type GeminiOkResponse = AiOkResponse
+
+export async function requestGeminiSummary(payload: AiSummaryPayload): Promise<AiOkResponse | null> {
   try {
     const res = await fetch('/api/ai-summary', {
       method: 'POST',
@@ -32,7 +38,7 @@ export async function requestGeminiSummary(payload: AiSummaryPayload): Promise<G
     })
     if (res.status === 503) return null
     if (!res.ok) return null
-    const data = (await res.json()) as GeminiOkResponse
+    const data = (await res.json()) as AiOkResponse
     if (!data.summary || typeof data.summary !== 'string') return null
     return data
   } catch {

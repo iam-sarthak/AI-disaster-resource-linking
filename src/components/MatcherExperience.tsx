@@ -1,6 +1,6 @@
 import { type FormEvent, useRef, useState } from 'react'
 import { AREAS, PIPELINE_STEPS, RESOURCES } from '../data/mockData'
-import { matchesToPayload, requestGeminiSummary } from '../lib/aiSummaryClient'
+import { type AiProvider, matchesToPayload, requestGeminiSummary } from '../lib/aiSummaryClient'
 import { buildSummaryHtml, parseMessageExtras, scoreAllResources } from '../lib/matcher'
 import type { Need, Scenario, ScoredResource } from '../types'
 import './MatcherExperience.css'
@@ -21,8 +21,8 @@ const SCENARIOS: { value: Scenario; label: string }[] = [
 
 type SummaryState =
   | { status: 'idle' }
-  | { status: 'loading' }
-  | { status: 'gemini'; text: string; model?: string }
+  | { status: 'loading'; provider: AiProvider }
+  | { status: 'ai'; text: string; source: AiProvider; model?: string }
   | { status: 'template'; html: string }
 
 function kindLabel(kind: ScoredResource['kind']): string {
@@ -49,6 +49,7 @@ export function MatcherExperience() {
   const [scenario, setScenario] = useState<Scenario>('flood')
   const [needs, setNeeds] = useState<Need[]>(['shelter', 'food'])
   const [message, setMessage] = useState('')
+  const [provider, setProvider] = useState<AiProvider>('gemini')
   const [running, setRunning] = useState(false)
   const [pipelineActive, setPipelineActive] = useState(-1)
   const [pipelineVisible, setPipelineVisible] = useState(0)
@@ -97,7 +98,7 @@ export function MatcherExperience() {
 
     setResults(matched)
     setShowOutput(true)
-    setSummaryState({ status: 'loading' })
+    setSummaryState({ status: 'loading', provider })
     setPipelineActive(-1)
     setRunning(false)
 
@@ -107,12 +108,13 @@ export function MatcherExperience() {
       needs,
       userMessage: message,
       extras,
+      provider,
       matches: matchesToPayload(matched),
     }
 
-    const gemini = await requestGeminiSummary(payload)
-    if (gemini) {
-      setSummaryState({ status: 'gemini', text: gemini.summary, model: gemini.model })
+    const result = await requestGeminiSummary(payload)
+    if (result) {
+      setSummaryState({ status: 'ai', text: result.summary, source: result.source, model: result.model })
     } else {
       setSummaryState({
         status: 'template',
@@ -191,13 +193,30 @@ export function MatcherExperience() {
             rows={4}
           />
 
+          <span className="field-label">AI provider</span>
+          <div className="provider-toggle">
+            {(['gemini', 'ollama'] as AiProvider[]).map((p) => (
+              <label key={p} className={`provider-chip ${provider === p ? 'selected' : ''}`}>
+                <input
+                  type="radio"
+                  name="provider"
+                  value={p}
+                  checked={provider === p}
+                  onChange={() => setProvider(p)}
+                />
+                {p === 'gemini' ? 'Gemini (cloud)' : 'Ollama (local)'}
+              </label>
+            ))}
+          </div>
+
           <button type="submit" className="btn-primary" disabled={running}>
             {running ? 'Matching…' : 'Find nearby resources'}
           </button>
           <p className="demo-note">
-            Matching uses demo inventory. For a real Gemini summary, run <code>npm run dev</code>, add{' '}
-            <code>GEMINI_API_KEY</code> to <code>.env</code> in this folder, and keep the API server running (it starts
-            with the dev script).
+            {provider === 'gemini'
+              ? <>Gemini requires <code>GEMINI_API_KEY</code> in <code>.env</code> and the dev server running.</>
+              : <>Ollama requires <code>ollama pull gemma3:4b</code> and Ollama running locally.</>
+            }
           </p>
         </form>
       </div>
@@ -223,20 +242,20 @@ export function MatcherExperience() {
             <div className="ai-summary">
               <div className="ai-summary-head">
                 <h3>
-                  {summaryState.status === 'gemini'
-                    ? 'AI summary'
-                    : summaryState.status === 'template'
-                      ? 'Summary (offline template)'
-                      : 'AI summary'}
+                  {summaryState.status === 'template' ? 'Summary (offline template)' : 'AI summary'}
                 </h3>
-                {summaryState.status === 'gemini' && summaryState.model && (
-                  <span className="ai-badge">Gemini · {summaryState.model}</span>
+                {summaryState.status === 'ai' && summaryState.model && (
+                  <span className={`ai-badge ${summaryState.source}`}>
+                    {summaryState.source === 'gemini' ? 'Gemini' : 'Ollama'} · {summaryState.model}
+                  </span>
                 )}
               </div>
               {summaryState.status === 'loading' && (
-                <p className="summary-loading">Calling Gemini with your matches…</p>
+                <p className="summary-loading">
+                  Calling {summaryState.provider === 'gemini' ? 'Gemini' : 'Ollama'} with your matches…
+                </p>
               )}
-              {summaryState.status === 'gemini' && (
+              {summaryState.status === 'ai' && (
                 <div className="ai-plain">{summaryState.text}</div>
               )}
               {summaryState.status === 'template' && (
